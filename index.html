@@ -1,0 +1,506 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#1D9E75">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="FitTrack">
+<title>FitTrack</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<style>
+  :root {
+    --green: #1D9E75;
+    --green-dark: #0f6e56;
+    --green-light: #e1f5ee;
+    --bg: #0f1117;
+    --bg2: #181c24;
+    --bg3: #1f2330;
+    --card: #1e2433;
+    --border: rgba(255,255,255,0.08);
+    --text: #f0f2f5;
+    --text2: #8b95a8;
+    --text3: #5a6478;
+    --red: #e24b4a;
+    --amber: #ef9f27;
+    --blue: #378add;
+    --pink: #d4537e;
+    --radius: 16px;
+    --radius-sm: 10px;
+    --safe-top: env(safe-area-inset-top, 0px);
+    --safe-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; overflow: hidden; background: var(--bg); color: var(--text); font-family: -apple-system, 'Segoe UI', sans-serif; }
+
+  /* Layout */
+  #app { display: flex; flex-direction: column; height: 100%; }
+  .topbar { padding: calc(var(--safe-top) + 16px) 20px 12px; background: var(--bg); flex-shrink: 0; }
+  .topbar-inner { display: flex; justify-content: space-between; align-items: center; }
+  .app-title { font-size: 26px; font-weight: 700; color: var(--text); letter-spacing: -0.5px; }
+  .app-title span { color: var(--green); }
+  .topbar-date { font-size: 13px; color: var(--text2); margin-top: 2px; }
+  .streak-badge { background: var(--bg3); border: 1px solid var(--border); border-radius: 20px; padding: 6px 12px; font-size: 13px; font-weight: 600; color: var(--amber); }
+
+  .content { flex: 1; overflow-y: auto; padding-bottom: calc(var(--safe-bottom) + 70px); -webkit-overflow-scrolling: touch; }
+  .page { display: none; padding: 0 16px 16px; }
+  .page.active { display: block; }
+
+  /* Bottom nav */
+  .bottomnav { position: fixed; bottom: 0; left: 0; right: 0; background: var(--bg2); border-top: 1px solid var(--border); display: flex; padding-bottom: var(--safe-bottom); z-index: 50; }
+  .nav-btn { flex: 1; display: flex; flex-direction: column; align-items: center; padding: 10px 0 8px; gap: 4px; background: none; border: none; color: var(--text3); font-size: 11px; cursor: pointer; transition: color 0.15s; }
+  .nav-btn.active { color: var(--green); }
+  .nav-btn svg { width: 24px; height: 24px; stroke-width: 1.8; fill: none; stroke: currentColor; }
+
+  /* Cards */
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; margin-bottom: 12px; }
+  .section-title { font-size: 13px; font-weight: 600; color: var(--text2); text-transform: uppercase; letter-spacing: 0.8px; margin: 20px 0 10px; }
+
+  /* Stats row */
+  .stats-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 4px; }
+  .stat-card { background: var(--bg3); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 12px 10px; text-align: center; }
+  .stat-val { font-size: 22px; font-weight: 700; color: var(--text); line-height: 1; }
+  .stat-lbl { font-size: 11px; color: var(--text2); margin-top: 4px; }
+
+  /* Macro bar */
+  .macro-row { margin-bottom: 12px; }
+  .macro-head { display: flex; justify-content: space-between; font-size: 13px; color: var(--text2); margin-bottom: 6px; }
+  .macro-head span:last-child { color: var(--text); font-weight: 600; }
+  .bar-track { height: 7px; background: var(--bg3); border-radius: 999px; overflow: hidden; }
+  .bar-fill { height: 100%; border-radius: 999px; transition: width 0.6s ease; }
+
+  /* Filter chips */
+  .chips { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; margin-bottom: 14px; scrollbar-width: none; }
+  .chips::-webkit-scrollbar { display: none; }
+  .chip { flex-shrink: 0; padding: 7px 16px; border-radius: 999px; border: 1px solid var(--border); background: var(--bg3); font-size: 13px; font-weight: 500; color: var(--text2); cursor: pointer; transition: all 0.15s; }
+  .chip.active { background: var(--green); border-color: var(--green); color: #fff; }
+
+  /* Workout grid */
+  .workout-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .wcard { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; cursor: pointer; transition: transform 0.12s, border-color 0.12s; active:transform: scale(0.97); }
+  .wcard:active { transform: scale(0.97); border-color: var(--green); }
+  .wcard-gif { height: 120px; background: var(--bg3); overflow: hidden; position: relative; }
+  .wcard-gif img { width: 100%; height: 100%; object-fit: cover; }
+  .wcard-gif .play-icon { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,0.3); }
+  .wcard-gif .play-icon svg { width: 32px; height: 32px; fill: rgba(255,255,255,0.9); stroke: none; }
+  .wcard-body { padding: 10px; }
+  .wcard-name { font-size: 14px; font-weight: 600; color: var(--text); margin-bottom: 6px; }
+  .wcard-tags { display: flex; gap: 6px; flex-wrap: wrap; }
+  .tag { font-size: 10px; font-weight: 600; padding: 3px 8px; border-radius: 6px; }
+  .tag-muscle { background: rgba(29,158,117,0.2); color: #5dcaa5; }
+  .tag-level { background: rgba(55,138,221,0.2); color: #85b7eb; }
+  .tag-adv { background: rgba(239,159,39,0.2); color: #fac775; }
+
+  /* Fullscreen modal */
+  .modal { position: fixed; inset: 0; background: var(--bg); z-index: 200; display: none; flex-direction: column; transform: translateY(100%); transition: transform 0.3s cubic-bezier(.4,0,.2,1); }
+  .modal.open { display: flex; transform: translateY(0); }
+  .modal-gif-area { height: 260px; background: var(--bg3); flex-shrink: 0; position: relative; overflow: hidden; }
+  .modal-gif-area img { width: 100%; height: 100%; object-fit: cover; }
+  .modal-back { position: absolute; top: calc(var(--safe-top) + 12px); left: 16px; background: rgba(0,0,0,0.5); border: none; border-radius: 50%; width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+  .modal-back svg { width: 22px; height: 22px; stroke: #fff; fill: none; stroke-width: 2; }
+  .modal-scroll { flex: 1; overflow-y: auto; padding: 20px 16px calc(var(--safe-bottom) + 20px); }
+  .modal-title { font-size: 24px; font-weight: 700; color: var(--text); margin-bottom: 6px; }
+  .modal-tags { display: flex; gap: 8px; margin-bottom: 14px; }
+  .modal-desc { font-size: 15px; color: var(--text2); line-height: 1.6; margin-bottom: 20px; }
+  .steps-title { font-size: 14px; font-weight: 700; color: var(--text); margin-bottom: 12px; text-transform: uppercase; letter-spacing: 0.5px; }
+  .step-item { display: flex; gap: 14px; align-items: flex-start; padding: 12px 0; border-bottom: 1px solid var(--border); }
+  .step-item:last-child { border: none; }
+  .step-num { width: 28px; height: 28px; border-radius: 50%; background: var(--green); display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 700; color: #fff; flex-shrink: 0; }
+  .step-text { font-size: 15px; color: var(--text2); line-height: 1.5; padding-top: 3px; }
+  .start-btn { width: 100%; background: var(--green); border: none; border-radius: var(--radius-sm); padding: 16px; font-size: 16px; font-weight: 700; color: #fff; cursor: pointer; margin-top: 20px; letter-spacing: 0.3px; }
+  .start-btn:active { background: var(--green-dark); }
+
+  /* Diet */
+  .meal-card { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; margin-bottom: 12px; }
+  .meal-header { display: flex; justify-content: space-between; align-items: center; padding: 14px 16px; background: var(--bg3); }
+  .meal-day { font-size: 15px; font-weight: 700; color: var(--text); }
+  .meal-total-cals { font-size: 13px; font-weight: 600; color: var(--green); }
+  .meal-item { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-bottom: 1px solid var(--border); }
+  .meal-item:last-child { border: none; }
+  .meal-emoji { width: 40px; height: 40px; background: var(--bg3); border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 20px; flex-shrink: 0; }
+  .meal-info { flex: 1; }
+  .meal-time { font-size: 11px; color: var(--text3); font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; }
+  .meal-name { font-size: 14px; font-weight: 600; color: var(--text); }
+  .meal-desc-small { font-size: 12px; color: var(--text2); margin-top: 2px; }
+  .meal-kcal { font-size: 13px; font-weight: 600; color: var(--text2); flex-shrink: 0; }
+
+  /* Progress */
+  .prog-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 4px; }
+  .prog-card { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 14px; display: flex; align-items: center; gap: 12px; }
+  .ring-wrap { flex-shrink: 0; }
+  .ring-info { flex: 1; }
+  .ring-label { font-size: 12px; color: var(--text2); margin-bottom: 2px; }
+  .ring-val { font-size: 17px; font-weight: 700; color: var(--text); }
+  .ring-sub { font-size: 11px; color: var(--text3); }
+  .weight-chart-card { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; }
+  .chart-title { font-size: 14px; font-weight: 700; color: var(--text); margin-bottom: 14px; }
+  .weight-chart { display: flex; align-items: flex-end; gap: 6px; height: 80px; }
+  .wbar-wrap { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; height: 100%; justify-content: flex-end; }
+  .wbar { width: 100%; background: var(--green); border-radius: 4px 4px 0 0; min-height: 6px; transition: height 0.6s ease; }
+  .wbar-label { font-size: 10px; color: var(--text3); }
+  .wbar-val { font-size: 10px; color: var(--text2); font-weight: 600; }
+
+  /* Install banner */
+  .install-banner { background: linear-gradient(135deg, var(--green-dark), var(--green)); border-radius: var(--radius-sm); padding: 14px 16px; margin-bottom: 16px; display: flex; align-items: center; gap: 12px; cursor: pointer; }
+  .install-banner-text { flex: 1; }
+  .install-banner-title { font-size: 14px; font-weight: 700; color: #fff; }
+  .install-banner-sub { font-size: 12px; color: rgba(255,255,255,0.75); margin-top: 2px; }
+  .install-banner svg { width: 22px; height: 22px; stroke: #fff; fill: none; flex-shrink: 0; }
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="topbar">
+    <div class="topbar-inner">
+      <div>
+        <div class="app-title">Fit<span>Track</span></div>
+        <div class="topbar-date" id="topbar-date"></div>
+      </div>
+      <div class="streak-badge">🔥 14 days</div>
+    </div>
+  </div>
+
+  <div class="content">
+    <!-- HOME PAGE -->
+    <div class="page active" id="page-home">
+      <div id="install-banner-wrap"></div>
+      <div class="section-title">Today's Overview</div>
+      <div class="stats-row">
+        <div class="stat-card"><div class="stat-val">1,840</div><div class="stat-lbl">Calories</div></div>
+        <div class="stat-card"><div class="stat-val">142g</div><div class="stat-lbl">Protein</div></div>
+        <div class="stat-card"><div class="stat-val">18</div><div class="stat-lbl">Workouts</div></div>
+      </div>
+
+      <div class="section-title" style="margin-top:20px;">Macros Today</div>
+      <div class="card">
+        <div class="macro-row">
+          <div class="macro-head"><span>Protein</span><span>142g / 160g</span></div>
+          <div class="bar-track"><div class="bar-fill" style="width:89%; background:var(--green);"></div></div>
+        </div>
+        <div class="macro-row">
+          <div class="macro-head"><span>Carbs</span><span>195g / 220g</span></div>
+          <div class="bar-track"><div class="bar-fill" style="width:89%; background:var(--blue);"></div></div>
+        </div>
+        <div class="macro-row" style="margin-bottom:0">
+          <div class="macro-head"><span>Fats</span><span>58g / 65g</span></div>
+          <div class="bar-track"><div class="bar-fill" style="width:89%; background:var(--amber);"></div></div>
+        </div>
+      </div>
+
+      <div class="section-title">Today's Workout Plan</div>
+      <div id="home-workout-list"></div>
+    </div>
+
+    <!-- WORKOUTS PAGE -->
+    <div class="page" id="page-workouts">
+      <div class="section-title" style="margin-top:8px;">Exercise Library</div>
+      <div class="chips" id="chips"></div>
+      <div class="workout-grid" id="workout-grid"></div>
+    </div>
+
+    <!-- DIET PAGE -->
+    <div class="page" id="page-diet">
+      <div class="section-title" style="margin-top:8px;">Meal Plan</div>
+      <div id="meal-plan"></div>
+    </div>
+
+    <!-- PROGRESS PAGE -->
+    <div class="page" id="page-progress">
+      <div class="section-title" style="margin-top:8px;">This Week</div>
+      <div class="prog-grid" id="prog-rings"></div>
+      <div class="section-title">Weight Trend (kg)</div>
+      <div class="weight-chart-card">
+        <div class="chart-title">Past 6 weeks</div>
+        <div class="weight-chart" id="weight-chart"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bottom Nav -->
+  <nav class="bottomnav">
+    <button class="nav-btn active" onclick="showPage('home',this)">
+      <svg viewBox="0 0 24 24"><path d="M3 9.5L12 3l9 6.5V20a1 1 0 01-1 1H5a1 1 0 01-1-1V9.5z"/><polyline points="9 21 9 12 15 12 15 21"/></svg>
+      Home
+    </button>
+    <button class="nav-btn" onclick="showPage('workouts',this)">
+      <svg viewBox="0 0 24 24"><path d="M6.5 6.5h11M6.5 17.5h11M4 12h16"/><circle cx="4" cy="9" r="2"/><circle cx="4" cy="15" r="2"/><circle cx="20" cy="9" r="2"/><circle cx="20" cy="15" r="2"/></svg>
+      Workouts
+    </button>
+    <button class="nav-btn" onclick="showPage('diet',this)">
+      <svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 100 20A10 10 0 0012 2z"/><path d="M12 6v6l4 2"/></svg>
+      Diet
+    </button>
+    <button class="nav-btn" onclick="showPage('progress',this)">
+      <svg viewBox="0 0 24 24"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+      Progress
+    </button>
+  </nav>
+</div>
+
+<!-- Exercise Modal -->
+<div class="modal" id="ex-modal">
+  <div class="modal-gif-area">
+    <img id="modal-gif-img" src="" alt="exercise animation">
+    <button class="modal-back" onclick="closeModal()">
+      <svg viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"/></svg>
+    </button>
+  </div>
+  <div class="modal-scroll">
+    <div class="modal-title" id="modal-name"></div>
+    <div class="modal-tags" id="modal-tags"></div>
+    <div class="modal-desc" id="modal-desc"></div>
+    <div class="steps-title">How to do it</div>
+    <div id="modal-steps"></div>
+    <button class="start-btn" onclick="closeModal()">✓ Mark as Done</button>
+  </div>
+</div>
+
+<script>
+const workouts = [
+  { name:'Push-up', muscle:'Chest', level:'Beginner', sets:'3×15', gif:'https://media.giphy.com/media/6INMBBlnhaFJu/giphy.gif', desc:'A classic bodyweight exercise targeting chest, shoulders, and triceps. Perfect for building upper body strength anywhere.', steps:['Start in plank position, hands shoulder-width apart','Lower chest to just above the floor, elbows at 45°','Push back up explosively to start position','Keep your core tight and back flat throughout'] },
+  { name:'Pull-up', muscle:'Back', level:'Intermediate', sets:'3×8', gif:'https://media.giphy.com/media/l0HlBO7eyXzSZkJri/giphy.gif', desc:'An upper body compound exercise targeting the lats, biceps, and upper back.', steps:['Hang from bar with overhand grip, arms fully extended','Pull your chest up to bar level by driving elbows down','Squeeze lats at the top for 1 second','Lower slowly and with full control'] },
+  { name:'Squat', muscle:'Legs', level:'Beginner', sets:'4×12', gif:'https://media.giphy.com/media/eq3AKfjZakI3GqJTjK/giphy.gif', desc:'The king of leg exercises — targets quads, hamstrings, and glutes for total lower body development.', steps:['Stand feet shoulder-width apart, toes slightly out','Brace core and lower hips back and down','Keep chest up, knees tracking over toes','Drive through heels to stand back up'] },
+  { name:'Plank', muscle:'Core', level:'Beginner', sets:'3×45s', gif:'https://media.giphy.com/media/H3NAxzMkKhkLa/giphy.gif', desc:'An isometric core exercise that builds stability, posture, and endurance throughout the entire midsection.', steps:['Get into forearm plank, elbows under shoulders','Align shoulders, hips, and ankles in a straight line','Squeeze glutes and brace abs — no sagging hips','Hold for 30–60 seconds, breathe normally'] },
+  { name:'Bicep Curl', muscle:'Arms', level:'Beginner', sets:'3×12', gif:'https://media.giphy.com/media/4K3RBuPDQSgsE/giphy.gif', desc:'Classic dumbbell curl that isolates the biceps for peak arm development.', steps:['Hold dumbbells at sides, palms facing forward','Keep elbows pinned to your sides throughout','Curl weights up to shoulder height','Lower slowly with a 2-second descent'] },
+  { name:'Deadlift', muscle:'Back', level:'Advanced', sets:'4×6', gif:'https://media.giphy.com/media/3ohs7JG6cq7EWesFcQ/giphy.gif', desc:'A compound lift targeting the posterior chain — lower back, glutes, hamstrings, and traps.', steps:['Stand with bar over mid-foot, hip-width stance','Hinge hips back, grip bar just outside shins','Brace core, flatten back, take a deep breath','Drive through floor and lock out hips at the top'] },
+  { name:'Lunges', muscle:'Legs', level:'Beginner', sets:'3×10 each', gif:'https://media.giphy.com/media/3oKIPavRPgJYaNamvm/giphy.gif', desc:'Unilateral leg exercise great for balance, coordination, and quad/glute development.', steps:['Stand tall, hands on hips or at sides','Step one foot forward, lower back knee toward floor','Front thigh should be parallel to the floor','Push through front heel to return, then switch legs'] },
+  { name:'Dips', muscle:'Arms', level:'Intermediate', sets:'3×10', gif:'https://media.giphy.com/media/xT0GqFjFOA6wAqJ5p6/giphy.gif', desc:'A bodyweight exercise targeting the triceps and lower chest using parallel bars or a chair.', steps:['Grip bars with arms fully extended','Lean slightly forward to target chest more','Lower until elbows hit 90°, keep them close','Press back up strongly, avoid locking out hard'] },
+  { name:'Mountain Climbers', muscle:'Core', level:'Intermediate', sets:'3×30s', gif:'https://media.giphy.com/media/4bpOtFGpuuTpqWIbFr/giphy.gif', desc:'A dynamic full-body exercise that burns calories while building core strength and cardio fitness.', steps:['Start in a high push-up position','Drive one knee explosively toward chest','Immediately switch legs in a running motion','Keep hips level and back flat — move fast!'] },
+  { name:'Shoulder Press', muscle:'Shoulders', level:'Intermediate', sets:'3×10', gif:'https://media.giphy.com/media/uCPFxExQnJ1DlNe7lf/giphy.gif', desc:'A pressing movement targeting the deltoids and upper body pushing muscles.', steps:['Hold dumbbells at shoulder height, palms forward','Press overhead until arms are fully extended','Lower under control back to shoulder level','Avoid arching your lower back excessively'] },
+];
+
+const meals = [
+  { day:'Today', cals:1840, items:[
+    { time:'Breakfast', name:'Oats + Banana', desc:'1 cup oats, 1 banana, 200ml milk', cals:420, icon:'🥣' },
+    { time:'Lunch', name:'Chicken Rice Bowl', desc:'150g grilled chicken, 1 cup brown rice, veggies', cals:620, icon:'🍚' },
+    { time:'Snack', name:'Greek Yogurt', desc:'200g low-fat yogurt + 10 almonds', cals:220, icon:'🥛' },
+    { time:'Dinner', name:'Dal + Roti', desc:'2 rotis, 1 bowl masoor dal, salad', cals:580, icon:'🫓' },
+  ]},
+  { day:'Tomorrow', cals:1800, items:[
+    { time:'Breakfast', name:'Eggs & Toast', desc:'3 boiled eggs, 2 multigrain toasts', cals:380, icon:'🥚' },
+    { time:'Lunch', name:'Paneer Wrap', desc:'100g paneer, whole wheat wrap, veggies', cals:560, icon:'🌯' },
+    { time:'Snack', name:'Protein Shake', desc:'1 scoop whey + 250ml water', cals:130, icon:'🥤' },
+    { time:'Dinner', name:'Grilled Fish + Salad', desc:'150g fish, large salad, 1 tbsp olive oil', cals:430, icon:'🐟' },
+  ]},
+  { day:'Day 3', cals:1780, items:[
+    { time:'Breakfast', name:'Poha + Sprouts', desc:'1.5 cup poha, 50g sprouts, green chutney', cals:360, icon:'🍛' },
+    { time:'Lunch', name:'Rajma Rice', desc:'1 cup rajma, 1 cup brown rice', cals:580, icon:'🫘' },
+    { time:'Snack', name:'Fruit Bowl', desc:'Apple + orange + pomegranate', cals:180, icon:'🍎' },
+    { time:'Dinner', name:'Chicken Soup + Bread', desc:'1 bowl chicken soup, 1 multigrain slice', cals:460, icon:'🍲' },
+  ]},
+];
+
+const progress = [
+  { label:'Workout days', done:5, total:6, color:'#1D9E75' },
+  { label:'Calorie goal', done:6, total:7, color:'#378ADD' },
+  { label:'Protein goal', done:4, total:7, color:'#D4537E' },
+  { label:'Steps goal', done:5, total:7, color:'#EF9F27' },
+];
+
+const weights = [76.4, 75.8, 75.1, 74.6, 73.9, 73.2];
+const weekLabels = ['Wk 1','Wk 2','Wk 3','Wk 4','Wk 5','Wk 6'];
+
+let activeFilter = 'All';
+let deferredPrompt = null;
+
+// Date
+const days = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+const months = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+const now = new Date();
+document.getElementById('topbar-date').textContent = `${days[now.getDay()]}, ${now.getDate()} ${months[now.getMonth()]}`;
+
+// Install PWA
+window.addEventListener('beforeinstallprompt', e => {
+  e.preventDefault();
+  deferredPrompt = e;
+  showInstallBanner();
+});
+
+function showInstallBanner() {
+  document.getElementById('install-banner-wrap').innerHTML = `
+    <div class="install-banner" onclick="installApp()">
+      <svg viewBox="0 0 24 24" stroke-width="2"><path d="M12 3v12m0 0l-4-4m4 4l4-4M5 17v2a2 2 0 002 2h10a2 2 0 002-2v-2"/></svg>
+      <div class="install-banner-text">
+        <div class="install-banner-title">Install FitTrack on your phone</div>
+        <div class="install-banner-sub">Tap here to add to home screen — works offline!</div>
+      </div>
+      <svg viewBox="0 0 24 24" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
+    </div>`;
+}
+
+function installApp() {
+  if (deferredPrompt) {
+    deferredPrompt.prompt();
+    deferredPrompt.userChoice.then(() => {
+      deferredPrompt = null;
+      document.getElementById('install-banner-wrap').innerHTML = '';
+    });
+  }
+}
+
+// Pages
+function showPage(name, btn) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('page-' + name).classList.add('active');
+  btn.classList.add('active');
+}
+
+// Workout rendering
+function renderWorkouts() {
+  const grid = document.getElementById('workout-grid');
+  const list = activeFilter === 'All' ? workouts : workouts.filter(w => w.muscle === activeFilter);
+  grid.innerHTML = list.map(w => {
+    const idx = workouts.indexOf(w);
+    return `<div class="wcard" onclick="openModal(${idx})">
+      <div class="wcard-gif">
+        <img src="${w.gif}" alt="${w.name}" loading="lazy">
+        <div class="play-icon"><svg viewBox="0 0 24 24"><polygon points="5 3 19 12 5 21 5 3"/></svg></div>
+      </div>
+      <div class="wcard-body">
+        <div class="wcard-name">${w.name}</div>
+        <div class="wcard-tags">
+          <span class="tag tag-muscle">${w.muscle}</span>
+          <span class="tag ${w.level==='Advanced'?'tag-adv':'tag-level'}">${w.level}</span>
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function renderChips() {
+  const cats = ['All','Chest','Back','Legs','Arms','Core','Shoulders'];
+  document.getElementById('chips').innerHTML = cats.map(c =>
+    `<div class="chip${c===activeFilter?' active':''}" onclick="filterBy('${c}',this)">${c}</div>`
+  ).join('');
+}
+
+function filterBy(cat, el) {
+  activeFilter = cat;
+  document.querySelectorAll('.chip').forEach(c => c.classList.remove('active'));
+  el.classList.add('active');
+  renderWorkouts();
+}
+
+// Modal
+function openModal(i) {
+  const w = workouts[i];
+  document.getElementById('modal-gif-img').src = w.gif;
+  document.getElementById('modal-name').textContent = w.name;
+  document.getElementById('modal-tags').innerHTML = `
+    <span class="tag tag-muscle" style="font-size:13px;padding:5px 12px;">${w.muscle}</span>
+    <span class="tag ${w.level==='Advanced'?'tag-adv':'tag-level'}" style="font-size:13px;padding:5px 12px;">${w.level}</span>
+    <span class="tag tag-level" style="font-size:13px;padding:5px 12px;">${w.sets}</span>`;
+  document.getElementById('modal-desc').textContent = w.desc;
+  document.getElementById('modal-steps').innerHTML = w.steps.map((s,i) =>
+    `<div class="step-item"><div class="step-num">${i+1}</div><div class="step-text">${s}</div></div>`
+  ).join('');
+  const modal = document.getElementById('ex-modal');
+  modal.style.display = 'flex';
+  requestAnimationFrame(() => modal.classList.add('open'));
+}
+
+function closeModal() {
+  const modal = document.getElementById('ex-modal');
+  modal.classList.remove('open');
+  setTimeout(() => { modal.style.display = 'none'; }, 300);
+}
+
+// Home quick list
+function renderHomeWorkouts() {
+  const todayWorkouts = workouts.slice(0,4);
+  document.getElementById('home-workout-list').innerHTML = todayWorkouts.map((w,i) => {
+    const idx = workouts.indexOf(w);
+    return `<div class="card" style="display:flex;align-items:center;gap:12px;padding:12px 14px;margin-bottom:8px;" onclick="openModal(${idx})">
+      <div style="width:52px;height:52px;border-radius:10px;overflow:hidden;flex-shrink:0;">
+        <img src="${w.gif}" style="width:100%;height:100%;object-fit:cover;" alt="${w.name}">
+      </div>
+      <div style="flex:1;">
+        <div style="font-size:15px;font-weight:600;color:var(--text);">${w.name}</div>
+        <div style="font-size:12px;color:var(--text2);margin-top:2px;">${w.sets} · ${w.muscle}</div>
+      </div>
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--text3)" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
+    </div>`;
+  }).join('');
+}
+
+// Meals
+function renderMeals() {
+  document.getElementById('meal-plan').innerHTML = meals.map(day => `
+    <div class="meal-card">
+      <div class="meal-header">
+        <span class="meal-day">${day.day}</span>
+        <span class="meal-total-cals">${day.cals} kcal</span>
+      </div>
+      ${day.items.map(m => `
+        <div class="meal-item">
+          <div class="meal-emoji">${m.icon}</div>
+          <div class="meal-info">
+            <div class="meal-time">${m.time}</div>
+            <div class="meal-name">${m.name}</div>
+            <div class="meal-desc-small">${m.desc}</div>
+          </div>
+          <div class="meal-kcal">${m.cals} kcal</div>
+        </div>
+      `).join('')}
+    </div>
+  `).join('');
+}
+
+// Progress rings
+function renderProgress() {
+  document.getElementById('prog-rings').innerHTML = progress.map(p => {
+    const pct = Math.round(p.done / p.total * 100);
+    const r = 20, circ = 2 * Math.PI * r;
+    const dash = (pct/100) * circ;
+    return `<div class="prog-card">
+      <div class="ring-wrap">
+        <svg width="52" height="52" viewBox="0 0 52 52">
+          <circle cx="26" cy="26" r="${r}" fill="none" stroke="rgba(255,255,255,0.07)" stroke-width="5"/>
+          <circle cx="26" cy="26" r="${r}" fill="none" stroke="${p.color}" stroke-width="5"
+            stroke-dasharray="${dash.toFixed(1)} ${circ.toFixed(1)}" stroke-linecap="round" transform="rotate(-90 26 26)"/>
+          <text x="26" y="30" text-anchor="middle" font-size="11" font-weight="700" fill="${p.color}">${pct}%</text>
+        </svg>
+      </div>
+      <div class="ring-info">
+        <div class="ring-label">${p.label}</div>
+        <div class="ring-val">${p.done}/${p.total}</div>
+        <div class="ring-sub">days this week</div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+// Weight chart
+function renderWeightChart() {
+  const max = Math.max(...weights), min = Math.min(...weights) - 0.5;
+  const range = max - min;
+  document.getElementById('weight-chart').innerHTML = weights.map((w, i) => {
+    const h = Math.round(((w - min) / range) * 70) + 10;
+    return `<div class="wbar-wrap">
+      <div class="wbar-val">${w}</div>
+      <div class="wbar" style="height:${h}px;"></div>
+      <div class="wbar-label">${weekLabels[i]}</div>
+    </div>`;
+  }).join('');
+}
+
+// Init
+renderChips();
+renderWorkouts();
+renderHomeWorkouts();
+renderMeals();
+renderProgress();
+renderWeightChart();
+
+// Service worker
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+</script>
+</body>
+</html>
